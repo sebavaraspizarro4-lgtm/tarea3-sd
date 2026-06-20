@@ -5,17 +5,16 @@ import json
 import numpy as np
 from flask import Flask, request, jsonify
 from kafka import KafkaProducer
-from kafka.errors import NoBrokersAvailable
 
 app = Flask(__name__)
 
 os.makedirs("/metrics", exist_ok=True)
-DB_PATH      = "/metrics/metrics.db"
-KAFKA_BROKER = os.getenv("KAFKA_BROKER", "kafka:9092")
+DB_PATH       = "/metrics/metrics.db"
+KAFKA_BROKER  = os.getenv("KAFKA_BROKER", "kafka:9092")
 METRICS_TOPIC = "metrics-topic"
 
-# Intentar conectar a Kafka al iniciar
 producer = None
+
 def get_producer():
     global producer
     if producer is None:
@@ -24,8 +23,8 @@ def get_producer():
                 bootstrap_servers=KAFKA_BROKER,
                 value_serializer=lambda v: json.dumps(v).encode()
             )
-        except:
-            pass
+        except Exception as e:
+            print(f"No se pudo conectar a Kafka: {e}")
     return producer
 
 def get_db():
@@ -52,7 +51,6 @@ def record():
     body = request.json
     ts   = time.time()
 
-    # Guardar en SQLite
     conn = get_db()
     conn.execute(
         "INSERT INTO events (timestamp, event, zone_id, query_type, latency_ms, cache_key) VALUES (?,?,?,?,?,?)",
@@ -62,22 +60,21 @@ def record():
     conn.commit()
     conn.close()
 
-    # Publicar en Kafka metrics-topic
     event = {
-        "timestamp": ts,
-        "event":      body["event"],
-        "zone_id":    body.get("zone_id"),
-        "query_type": body.get("query_type"),
-        "latency_ms": body.get("latency_ms", 0),
-        "cache_key":  body.get("cache_key"),
+        "timestamp":   ts,
+        "event":       body["event"],
+        "zone_id":     body.get("zone_id"),
+        "query_type":  body.get("query_type"),
+        "latency_ms":  body.get("latency_ms", 0),
+        "cache_key":   body.get("cache_key"),
         "retry_count": body.get("retry_count", 0)
     }
     p = get_producer()
     if p:
         try:
             p.send(METRICS_TOPIC, event)
-        except:
-            pass
+        except Exception as e:
+            print(f"Error enviando a Kafka: {e}")
 
     return jsonify({"status": "ok"})
 

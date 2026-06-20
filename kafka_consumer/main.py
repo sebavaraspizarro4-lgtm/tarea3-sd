@@ -1,6 +1,5 @@
 import os, time, json, random, requests
 from kafka import KafkaConsumer, KafkaProducer
-from kafka.errors import NoBrokersAvailable
 
 KAFKA_BROKER = os.getenv("KAFKA_BROKER", "kafka:9092")
 CACHE_URL    = os.getenv("CACHE_URL", "http://cache_service:5000")
@@ -30,7 +29,7 @@ def wait_for_kafka():
             p = KafkaProducer(bootstrap_servers=KAFKA_BROKER)
             p.close()
             return
-        except NoBrokersAvailable:
+        except Exception:
             time.sleep(3)
 
 def run():
@@ -59,7 +58,6 @@ def run():
         zone  = query.get("zone_id")
         start = time.time()
 
-        # Simular falla aleatoria
         if FAIL_RATE > 0 and random.random() < FAIL_RATE:
             query["retry_count"] = query.get("retry_count", 0) + 1
             if query["retry_count"] >= MAX_RETRIES:

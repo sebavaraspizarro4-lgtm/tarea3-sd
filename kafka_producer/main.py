@@ -1,7 +1,6 @@
 import os, time, json, uuid
 import numpy as np
 from kafka import KafkaProducer
-from kafka.errors import NoBrokersAvailable
 
 KAFKA_BROKER = os.getenv("KAFKA_BROKER", "kafka:9092")
 DISTRIBUTION = os.getenv("DISTRIBUTION", "zipf")
@@ -47,9 +46,8 @@ def wait_for_kafka():
             p.close()
             print("Kafka listo.")
             return
-        except NoBrokersAvailable:
+        except Exception:
             time.sleep(3)
-    raise Exception("Kafka no disponible")
 
 def run():
     wait_for_kafka()

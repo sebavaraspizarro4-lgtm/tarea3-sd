@@ -21,6 +21,22 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
 
+  kafka-setup:
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+      - kafka
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      "
+      echo 'Esperando Kafka...'
+      sleep 15
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic queries --partitions 1 --replication-factor 1
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic queries_retry --partitions 1 --replication-factor 1
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic queries_dlq --partitions 1 --replication-factor 1
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic metrics-topic --partitions 1 --replication-factor 1
+      echo 'Topicos creados.'
+      "
+
   redis:
     image: redis:7
     command: redis-server --maxmemory 200mb --maxmemory-policy allkeys-lru
@@ -88,7 +104,7 @@ services:
       - NUM_QUERIES=1000
       - ZIPF_S=1.5
     depends_on:
-      - kafka
+      - kafka-setup
     restart: on-failure
 
   kafka_consumer:
@@ -100,7 +116,7 @@ services:
       - MAX_RETRIES=3
       - FAIL_RATE=0.0
     depends_on:
-      - kafka
+      - kafka-setup
       - cache_service
     restart: on-failure
 
@@ -112,7 +128,7 @@ services:
       - METRICS_URL=http://metrics:5002
       - MAX_RETRIES=3
     depends_on:
-      - kafka
+      - kafka-setup
       - cache_service
     restart: on-failure
 
@@ -123,7 +139,7 @@ services:
       - ES_HOST=elasticsearch
       - ES_PORT=9200
     depends_on:
-      - kafka
+      - kafka-setup
       - elasticsearch
     restart: on-failure
 
